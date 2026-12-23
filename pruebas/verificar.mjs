@@ -13,15 +13,19 @@ vm.runInContext(await leer('config.js'), contexto);
 const cifrador = vm.runInContext('RegaloCrypto', contexto);
 const fuente = await leer('contenido-original.js');
 const originales = JSON.parse(fuente.slice(fuente.indexOf('{'), fuente.lastIndexOf('}') + 1));
-const categorias = ['papa', 'mama', 'hermana', 'novia', 'benja'];
+const categorias = ['papa', 'mama', 'hermana', 'novia', 'benja', 'jocy', 'dante'];
 
-if (process.argv.includes('--generar')) {
+if (process.argv.includes('--generar') || process.argv.includes('--agregar')) {
   // Conserva los bloques de cartas que no se han editado.
   contexto.window = {};
   vm.runInContext(await leer('contenido-cifrado.js'), contexto);
   const anteriores = contexto.window.CONTENIDO_CIFRADO;
   const bloques = {};
   for (const categoria of categorias) {
+    if (process.argv.includes('--agregar') && anteriores[categoria]) {
+      bloques[categoria] = anteriores[categoria];
+      continue;
+    }
     const { contrasena, ...contenido } = originales[categoria];
     assert.equal(contenido.foto, '', 'Los ejemplos iniciales no necesitan fotos externas');
     let igual = false;
@@ -31,7 +35,10 @@ if (process.argv.includes('--generar')) {
     }
     bloques[categoria] = igual ? anteriores[categoria] : await cifrador.cifrar(contenido, contrasena);
   }
-  await fs.writeFile(path.join(raiz, 'contenido-cifrado.js'), '// Archivo público. Cinco ejemplos cifrados con AES-GCM.\nwindow.CONTENIDO_CIFRADO = Object.freeze(' + JSON.stringify(bloques, null, 2) + ');\n');
+  if (process.argv.includes('--agregar')) {
+    for (const categoria of Object.keys(anteriores)) assert.deepEqual(bloques[categoria], anteriores[categoria], 'Agregar personas debe conservar cada bloque existente');
+  }
+  await fs.writeFile(path.join(raiz, 'contenido-cifrado.js'), '// Archivo público. Siete cartas cifradas con AES-GCM.\nwindow.CONTENIDO_CIFRADO = Object.freeze(' + JSON.stringify(bloques, null, 2) + ');\n');
 }
 contexto.window = {};
 const fuenteCifrada = await leer('contenido-cifrado.js');
@@ -47,7 +54,11 @@ for (const categoria of categorias) {
   assert.equal(atob(bloque.iv).length, 12);
   sales.add(bloque.salt); ivs.add(bloque.iv);
   const carta = await cifrador.descifrar(bloque, contrasena);
-  assert.deepEqual(JSON.parse(JSON.stringify(carta)), esperada);
+  assert.ok(['titulo', 'texto', 'foto', 'pieFoto', 'firma'].every(campo => typeof carta[campo] === 'string'));
+  assert.ok(!Object.hasOwn(carta, 'contrasena'));
+  // Las cartas locales pueden tener cambios aún no cifrados. Solo una generación
+  // completa o las cartas nuevas deben coincidir exactamente con el original.
+  if (process.argv.includes('--generar') || ['jocy', 'dante'].includes(categoria)) assert.deepEqual(JSON.parse(JSON.stringify(carta)), esperada);
   await assert.rejects(cifrador.descifrar(bloque, 'clave-incorrecta'), { name: 'OperationError' });
   const otra = categorias.find(otra => otra !== categoria);
   await assert.rejects(cifrador.descifrar(bloque, originales[otra].contrasena), { name: 'OperationError' });
@@ -76,8 +87,12 @@ for (const nombre of ['script.js', 'nieve.js', 'config.js', 'contenido-cifrado.j
 const herramienta = await leer('herramientas/cifrar.html');
 for (const [indice, coincidencia] of [...herramienta.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].entries()) new vm.Script(coincidencia[1], { filename: `cifrar-inline-${indice}.js` });
 assert.equal((pagina.match(/name="categoria"/g) || []).length, categorias.length);
-assert.match(pagina, /Feliz navidad,<br> <em>los amo ♡<\/em>/);
+assert.match(pagina, /Feliz navidad,<br> los amo ♡/);
 assert.match(pagina, /¿Quién eres\?/);
 assert.match(pagina, /aunque estemos lejos o cerca les tengo este regalo/);
 for (const frase of ['PEQUEÑOS REGALOS, GRANDES SENTIMIENTOS', 'No todo lo bonito cabe en una caja', 'FELIZ NAVIDAD 🎄', 'HECHO CON AMOR', 'Preparado con tiempo, guardado con amor', 'Esta Navidad, soy', 'La que te compartí con cariño', '>Hermana<', '>Novia<']) assert.ok(!pagina.includes(frase));
-console.log('OK: 5 cartas; 5 claves correctas; rechazo de claves erróneas y cruzadas; autenticidad AES-GCM; salts e IV únicos; foto y Unicode; textos actualizados; archivos públicos sin originales; sintaxis JS y modo de prueba desactivado.');
+for (const categoria of categorias) {
+  assert.ok(pagina.includes(`value="${categoria}"`));
+  assert.ok(herramienta.includes(`id="foto-${categoria}"`));
+}
+console.log('OK: 7 cartas; 7 claves correctas; rechazo de claves erróneas y cruzadas; autenticidad AES-GCM; salts e IV únicos; foto y Unicode; siete opciones y campos de foto; archivos públicos sin originales; sintaxis JS y modo de prueba desactivado.');

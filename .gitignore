@@ -1,0 +1,15 @@
+# Cartas, contraseñas y fotografías originales: exclusivamente locales.
+/contenido-original.js
+/img/
+# Copias que podrían contener datos sensibles.
+*contenido-original*
+*.bak
+*.backup
+*.zip
+/privado/
+/pruebas/
+/capturas/
+__pycache__/
+.DS_Store
+Thumbs.db
+.vscode/

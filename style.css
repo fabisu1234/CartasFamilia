@@ -426,8 +426,15 @@ button {
   padding:0;
   margin:0 0 22px;
   display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
+  grid-template-columns:repeat(8,minmax(0,1fr));
   gap:7px
+}
+/* Siete personas en dos filas, con la última fila centrada. */
+.categoria {
+  grid-column:span 2;
+}
+.categoria:nth-of-type(5) {
+  grid-column:2 / span 2;
 }
 .categorias legend,.etiqueta-clave {
   font-weight:600;
