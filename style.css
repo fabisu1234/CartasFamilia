@@ -891,7 +891,9 @@ button {
   top:70px;
   left:6%;
   width:88%;
-  height:200px;
+  /* El papel se adapta a la altura del sobre también en celular. */
+  bottom:20px;
+  height:auto;
   border-radius:3px;
   background:var(--crema);
   color:var(--pino);
